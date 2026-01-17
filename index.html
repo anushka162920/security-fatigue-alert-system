@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Security Alert System</title>
+
+<style>
+body { font-family: Arial; }
+
+.popup {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 360px;
+    padding: 15px;
+    border: 2px solid black;
+}
+
+.low { background: #e6ffe6; border-color: green; }
+.medium { background: #fff0cc; border-color: orange; }
+.high { background: #ffcccc; border-color: red; }
+
+button {
+    margin: 5px;
+    padding: 6px;
+}
+
+.dashboard {
+    display: flex;
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.card {
+    padding: 15px;
+    width: 200px;
+    border-radius: 8px;
+    background: #f5f5f5;
+    box-shadow: 0 0 8px rgba(0,0,0,0.1);
+    text-align: center;
+    font-weight: bold;
+}
+
+.low-level { color: green; }
+.medium-level { color: orange; }
+.high-level { color: red; }
+</style>
+</head>
+
+<body>
+
+<h2>Real-Time Security Alerts</h2>
+
+<div class="dashboard">
+    <div class="card">Total Alerts<br><span id="totalAlerts">0</span></div>
+    <div class="card">Ignored %<br><span id="ignoredPercent">0%</span></div>
+    <div class="card">Actions Taken<br><span id="actionCountCard">0</span></div>
+    <div class="card">Fatigue Level<br><span id="fatigueCard" class="low-level">LOW</span></div>
+</div>
+
+<h3>
+Ignored: <span id="ignored">0</span> |
+Actions Taken: <span id="taken">0</span>
+</h3>
+
+<h3>
+Fatigue Score: <span id="fatigue">0</span> |
+Fatigue Level: <span id="fatigueLevel">LOW</span>
+</h3>
+
+<div id="alertBox"></div>
+
+<h3>Alert History (Last 5)</h3>
+<div id="alertLog" style="border:1px solid #ccc; padding:10px; width:500px; height:120px; overflow-y:auto;"></div>
+
+<script>
+let totalAlerts = 0;
+
+let alerts = [
+    {msg: "Password will expire in 7 days", priority: "low"},
+    {msg: "System update available", priority: "low"},
+    {msg: "Firewall status check reminder", priority: "low"},
+    {msg: "Antivirus definitions outdated", priority: "medium"},
+    {msg: "Multiple failed login attempts detected", priority: "medium"},
+    {msg: "Suspicious application behavior detected", priority: "medium"},
+    {msg: "Malware detected on system", priority: "high"},
+    {msg: "Ransomware activity detected", priority: "high"},
+    {msg: "Unauthorized admin access detected", priority: "high"}
+];
+
+let index = 0;
+let ignoredCount = 0;
+let actionCount = 0;
+let fatigueScore = 0;
+let alertLogs = [];
+let currentAlert = null;
+
+function showAlert() {
+    if (alerts.length === 0) return;
+
+    totalAlerts++;
+    document.getElementById("totalAlerts").innerText = totalAlerts;
+
+    currentAlert = alerts[index % alerts.length];
+    index++;
+
+    let ignoreButton = `<button onclick="ignoreAlert()">Ignore</button>`;
+
+    if (currentAlert.priority === "high") {
+        ignoreButton = `<button disabled style="opacity:0.4;cursor:not-allowed;">Ignore</button>`;
+    }
+
+    document.getElementById("alertBox").innerHTML = `
+        <div class="popup ${currentAlert.priority}">
+            <b>${currentAlert.msg}</b><br><br>
+            Priority: ${currentAlert.priority.toUpperCase()}<br><br>
+            ${ignoreButton}
+            <button onclick="takeAction()">Take Action</button>
+        </div>
+    `;
+}
+
+function ignoreAlert() {
+    ignoredCount++;
+    document.getElementById("ignored").innerText = ignoredCount;
+
+    let ignoredPercent = Math.round((ignoredCount / totalAlerts) * 100);
+    document.getElementById("ignoredPercent").innerText = ignoredPercent + "%";
+
+    if (currentAlert.priority === "low") fatigueScore += 1;
+    if (currentAlert.priority === "medium") fatigueScore += 3;
+    if (currentAlert.priority === "high") fatigueScore += 5;
+
+    updateFatigue();
+
+    alertLogs.push({
+        msg: currentAlert.msg,
+        priority: currentAlert.priority,
+        action: "Ignored",
+        time: new Date().toLocaleTimeString()
+    });
+
+    updateAlertLog();
+    closeAlert();
+}
+
+function takeAction() {
+    actionCount++;
+    document.getElementById("taken").innerText = actionCount;
+    document.getElementById("actionCountCard").innerText = actionCount;
+
+    if (currentAlert.priority === "low") fatigueScore -= 1;
+    if (currentAlert.priority === "medium") fatigueScore -= 2;
+    if (currentAlert.priority === "high") fatigueScore -= 4;
+
+    if (fatigueScore < 0) fatigueScore = 0;
+
+    updateFatigue();
+
+    alertLogs.push({
+        msg: currentAlert.msg,
+        priority: currentAlert.priority,
+        action: "Action Taken",
+        time: new Date().toLocaleTimeString()
+    });
+
+    updateAlertLog();
+    closeAlert();
+}
+
+function updateFatigue() {
+    document.getElementById("fatigue").innerText = fatigueScore;
+
+    let level = "LOW";
+    if (fatigueScore > 5 && fatigueScore <= 12) level = "MEDIUM";
+    if (fatigueScore > 12) level = "HIGH";
+
+    document.getElementById("fatigueLevel").innerText = level;
+
+    let fatigueCard = document.getElementById("fatigueCard");
+    fatigueCard.innerText = level;
+    fatigueCard.className =
+        level === "LOW" ? "low-level" :
+        level === "MEDIUM" ? "medium-level" : "high-level";
+}
+
+function updateAlertLog() {
+    let lastAlerts = alertLogs.slice(-5);
+    let logHTML = "";
+
+    lastAlerts.forEach(entry => {
+        let color = entry.priority === "high" ? "red" :
+                    entry.priority === "medium" ? "orange" : "green";
+
+        logHTML += `<div style="color:${color}">
+            [${entry.time}] ${entry.msg} — <b>${entry.action}</b>
+        </div>`;
+    });
+
+    document.getElementById("alertLog").innerHTML = logHTML;
+}
+
+function closeAlert() {
+    document.getElementById("alertBox").innerHTML = "";
+}
+
+// Fatigue decay
+setInterval(() => {
+    if (fatigueScore > 0) {
+        fatigueScore--;
+        updateFatigue();
+    }
+}, 10000);
+
+// Start alerts
+setInterval(showAlert, 4000);
+showAlert();
+</script>
+
+</body>
+</html>
